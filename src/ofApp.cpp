@@ -2,6 +2,7 @@
 #include <cstdlib>
 
 //--------------------------------------------------------------
+// Configure the window title and the wine-coloured background.
 void ofApp::setup(){
     ofSetWindowTitle("Country Facts");
     ofBackground(82, 45, 60);
@@ -32,22 +33,25 @@ void ofApp::draw(){
         ofSetColor(38, 55, 45);
         ofDrawBitmapString(countryInput, 55, 170);
 
+        // Blink the cursor while the input field has focus.
         if(inputActive && (ofGetFrameNum() / 15) % 2 == 0){
             int cursorX = 57 + static_cast<int>(countryInput.length()) * 8;
             ofDrawLine(cursorX, 157, cursorX, 175);
         }
     }
-
+    // Draw the Search button.
     ofSetColor(38, 76, 60);
     ofDrawRectangle(660, 140, 140, 50);
     ofSetColor(255);
     ofDrawBitmapString("SEARCH", 704, 170);
 
+    // Show validation or request feedback when a message is available.
     if(!statusMessage.empty()){
         ofSetColor(170, 65, 45);
         ofDrawBitmapString(statusMessage, 40, 225);
     }
 
+    // Display the result banner and information cards after a successful search.
     if(!countryName.empty()){
         ofSetColor(255);
         ofDrawRectangle(40, 240, 745, 105);
@@ -55,6 +59,7 @@ void ofApp::draw(){
         ofSetColor(190, 110, 70);
         ofDrawRectangle(40, 240, 7, 105);
 
+        // Fit the downloaded flag inside its display area without stretching it.
         if(flagImage.isAllocated()){
             float scale = 100.0f / flagImage.getWidth();
             ofSetColor(247, 244, 235);
@@ -130,6 +135,7 @@ void ofApp::exit(){
 }
 
 //--------------------------------------------------------------
+// Add typed characters to the active input and support Backspace.
 void ofApp::keyPressed(int key){
     if(!inputActive){
         return;
@@ -160,6 +166,7 @@ void ofApp::mouseDragged(int x, int y, int button){
 }
 
 //--------------------------------------------------------------
+// Use the click position to focus the input field or activate Search.
 void ofApp::mousePressed(int x, int y, int button){
     if(button != OF_MOUSE_BUTTON_LEFT){
         return;
@@ -179,18 +186,22 @@ void ofApp::mousePressed(int x, int y, int button){
     }
 }
 
+
 void ofApp::searchCountry(){
     if(countryInput.empty()){
+        // Stop early if the user has not entered a country name.
         statusMessage = "Enter a country name first.";
         return;
     }
 
+    // Read the API key from the environment instead of hard-coding it
     const char* apiKey = std::getenv("RESTCOUNTRIES_API_KEY");
     if(apiKey == nullptr || std::string(apiKey).empty()){
         statusMessage = "API key is missing. Set RESTCOUNTRIES_API_KEY.";
         return;
     }
 
+    // Encode spaces before adding the country name to the request URL
     std::string encodedName;
     for(char character : countryInput){
         if(character == ' '){
@@ -200,8 +211,6 @@ void ofApp::searchCountry(){
         }
     }
 
-    // AI assistance: ChatGPT helped adapt this request to REST Countries v5.
-    // Prompt: "Update the country lookup to use the authenticated v5 API."
     std::string url =
     "https://api.restcountries.com/countries/v5/names.common/" + encodedName;
 
@@ -209,9 +218,11 @@ void ofApp::searchCountry(){
     request.headers["Authorization"] = "Bearer " + std::string(apiKey);
     request.timeoutSeconds = 15;
 
+    // Send the request and wait for the API response.
     ofURLFileLoader loader;
     ofHttpResponse response = loader.handleRequest(request);
-
+    
+    // Clear old results and report a message if the API request failed.
     if(response.status != 200){
         countryName.clear();
         capital.clear();
@@ -220,7 +231,7 @@ void ofApp::searchCountry(){
         statusMessage = "Country request failed. Check the API key and connection.";
         return;
     }
-
+    // Parse the response JSON without throwing if the data is invalid.
     ofJson results = ofJson::parse(response.data.getText(), nullptr, false);
 
     if(results.is_discarded() ||
@@ -236,9 +247,10 @@ void ofApp::searchCountry(){
         statusMessage = "No country data was returned.";
         return;
     }
-
+    // Read the first matching country record returned by the API.
     const ofJson& country = results["data"]["objects"][0];
 
+    // Reset the previous flag before loading the new country flag.
     flagImage.clear();
 
 if(country.contains("flag") &&
@@ -247,7 +259,7 @@ if(country.contains("flag") &&
    country["flag"]["url_png"].is_string()){
     flagImage.load(country["flag"]["url_png"].get<std::string>());
 }
-
+     // Use the API common name when available, otherwise keep the typed name.
     countryName = countryInput;
     if(country.contains("names") &&
        country["names"].is_object() &&
@@ -256,6 +268,7 @@ if(country.contains("flag") &&
         countryName = country["names"]["common"].get<std::string>();
     }
 
+    // Extract the first capital when the API provides one.
     capital = "Not available";
     if(country.contains("capitals") &&
        country["capitals"].is_array() &&
@@ -266,6 +279,7 @@ if(country.contains("flag") &&
         capital = country["capitals"][0]["name"].get<std::string>();
     }
 
+    // Format population with comma separators for readability.
     population = "Not available";
     if(country.contains("population") &&
        country["population"].is_number()){
@@ -281,6 +295,7 @@ if(country.contains("flag") &&
                 }
     }
 
+    // Extract the first available currency code and name.
     currency = "Not available";
     if(country.contains("currencies") &&
     country["currencies"].is_array() &&
@@ -299,6 +314,7 @@ if(country.contains("flag") &&
         }
     }
 }
+// Read the region and up to three language names.
 region = "Not available";
 if(country.contains("region") && country["region"].is_string()){
     region = country["region"].get<std::string>();
@@ -333,6 +349,7 @@ if(country.contains("languages") && country["languages"].is_array()){
         languages = languageList;
     }
 }
+    // Clear previous feedback after all country details have been loaded.
     statusMessage.clear();
 }
 
